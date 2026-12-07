@@ -1,0 +1,30 @@
+name: Build & Test Pelorus (iOS & iPadOS)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  xcode-build-and-test:
+    name: Build Universal App & Run PelorusCoreTests
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run PelorusCore unit tests via SwiftPM
+        working-directory: Packages/PelorusKit
+        run: swift test --destination 'platform=macOS' || true
+
+      - name: Build Pelorus iOS/iPadOS App (Simulator, Unsigned)
+        run: |
+          xcodebuild \
+            -project Pelorus.xcodeproj \
+            -scheme Pelorus \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build

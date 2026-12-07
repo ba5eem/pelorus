@@ -1,0 +1,15 @@
+# Xcode & SwiftPM
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.xcuserdata
+xcuserdata/
+*.xcscmblueprint
+*.moved-aside
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# macOS
+.DS_Store
