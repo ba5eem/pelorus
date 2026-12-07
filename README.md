@@ -4,6 +4,8 @@
 
 **Free · No ads · No tracking · 100% Offline · Open Source (MIT)**
 
+[![Build & Test Pelorus (iOS & iPadOS)](https://github.com/ba5eem/pelorus/actions/workflows/ios-ci.yml/badge.svg)](https://github.com/ba5eem/pelorus/actions/workflows/ios-ci.yml)
+
 `Pelorus` is a native **iPhone & iPad** maritime adventure, discovery, strategy, and telemetry game built in pure Swift, SwiftUI, SceneKit, ARKit, and procedural CoreAudio—growing directly out of Baseem Missaghi's original 2018 [`AIS-to-AR` (`logreader`)](https://github.com/ba5eem/aisToAR) hardware project in Honolulu, Hawaiʻi.
 
 It is designed as *a game that happens to contain a sophisticated maritime simulation*—something a 5-year-old can explore joyfully in **Icon-Only Mode**, a teenager can compete on in **Harbor Master** and **Offline Daily Challenges**, and an engineer can master in **Command Center**.
