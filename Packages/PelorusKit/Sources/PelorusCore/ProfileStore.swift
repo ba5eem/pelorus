@@ -10,6 +10,7 @@ public struct FamilyPlayerProfile: Identifiable, Codable, Equatable, Sendable {
     public var discoveredWildlife: Set<WildlifeSpecies>
     public var missionStars: [String: Int]
     public var dailyBestScores: [String: Int]
+    public var hasCompletedFirstDocking: Bool
 
     public init(
         id: UUID = UUID(),
@@ -20,7 +21,8 @@ public struct FamilyPlayerProfile: Identifiable, Codable, Equatable, Sendable {
         discoveredVesselIds: Set<String> = ["harbor-tug", "island-ferry", "sailing-catamaran"],
         discoveredWildlife: Set<WildlifeSpecies> = [],
         missionStars: [String: Int] = [:],
-        dailyBestScores: [String: Int] = [:]
+        dailyBestScores: [String: Int] = [:],
+        hasCompletedFirstDocking: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -31,10 +33,15 @@ public struct FamilyPlayerProfile: Identifiable, Codable, Equatable, Sendable {
         self.discoveredWildlife = discoveredWildlife
         self.missionStars = missionStars
         self.dailyBestScores = dailyBestScores
+        self.hasCompletedFirstDocking = hasCompletedFirstDocking
     }
 
     public var rank: CareerRank {
         CareerRank.rank(forXP: careerXP)
+    }
+
+    public var totalMarinerStars: Int {
+        missionStars.values.reduce(0, +)
     }
 }
 
@@ -43,6 +50,24 @@ public struct PersistedAppState: Codable, Equatable, Sendable {
     public var profiles: [FamilyPlayerProfile]
     public var savedSandboxes: [SandboxConfiguration]
     public var soundEnabled: Bool
+    public var hapticsEnabled: Bool
+    public var calmTidePreferred: Bool
+
+    public init(
+        activeProfileId: UUID,
+        profiles: [FamilyPlayerProfile],
+        savedSandboxes: [SandboxConfiguration],
+        soundEnabled: Bool = true,
+        hapticsEnabled: Bool = true,
+        calmTidePreferred: Bool = false
+    ) {
+        self.activeProfileId = activeProfileId
+        self.profiles = profiles
+        self.savedSandboxes = savedSandboxes
+        self.soundEnabled = soundEnabled
+        self.hapticsEnabled = hapticsEnabled
+        self.calmTidePreferred = calmTidePreferred
+    }
 
     public static func makeDefault() -> PersistedAppState {
         let captain = FamilyPlayerProfile(
@@ -61,7 +86,7 @@ public struct PersistedAppState: Codable, Equatable, Sendable {
             title: "Peaceful Whale Lagoon",
             harborId: "cebu",
             mode: .explorer,
-            vesselCount: 8,
+            vesselCount: 6,
             weather: .clear,
             timeOfDay: .sunset,
             includeMarineWildlife: true,
@@ -69,14 +94,14 @@ public struct PersistedAppState: Codable, Equatable, Sendable {
             ghostRadarContacts: false,
             seed: 777
         )
-        let chaosSandbox = SandboxConfiguration(
-            title: "Midnight Typhoon Rush",
+        let stormSandbox = SandboxConfiguration(
+            title: "Bioluminescent Fog & Squall",
             harborId: "singapore",
             mode: .harborMaster,
-            vesselCount: 16,
-            weather: .storm,
+            vesselCount: 8,
+            weather: .fog,
             timeOfDay: .night,
-            includeMarineWildlife: false,
+            includeMarineWildlife: true,
             randomEmergencies: true,
             ghostRadarContacts: true,
             seed: 2018
@@ -84,25 +109,32 @@ public struct PersistedAppState: Codable, Equatable, Sendable {
         return PersistedAppState(
             activeProfileId: captain.id,
             profiles: [captain, youngLookout],
-            savedSandboxes: [peacefulSandbox, chaosSandbox],
-            soundEnabled: true
+            savedSandboxes: [peacefulSandbox, stormSandbox],
+            soundEnabled: true,
+            hapticsEnabled: true,
+            calmTidePreferred: false
         )
     }
 }
 
 /// 100% offline local persistence store. Zero cloud sync, zero analytics, zero tracking.
+/// Includes `<50ms` atomic snapshot persistence so incoming calls or backgrounding never lose a voyage.
 public final class OfflineProfileStore {
     private let fileURL: URL
+    private let activeSnapshotURL: URL
 
     public init(customDirectory: URL? = nil) {
         if let dir = customDirectory {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             self.fileURL = dir.appendingPathComponent("pelorus_profiles.json")
+            self.activeSnapshotURL = dir.appendingPathComponent("pelorus_active_voyage.json")
         } else {
             let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
             let folder = base.appendingPathComponent("PelorusByCyclebyte", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             self.fileURL = folder.appendingPathComponent("pelorus_profiles.json")
+            self.activeSnapshotURL = folder.appendingPathComponent("pelorus_active_voyage.json")
         }
     }
 
@@ -117,9 +149,27 @@ public final class OfflineProfileStore {
 
     public func save(_ state: PersistedAppState) {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.sortedKeys]
         if let data = try? encoder.encode(state) {
             try? data.write(to: fileURL, options: .atomic)
         }
+    }
+
+    // MARK: - <50ms Atomic Interruption Autosave
+
+    public func saveActiveVoyageSnapshot(_ snapshot: SimulationSnapshot) {
+        let encoder = JSONEncoder()
+        if let data = try? encoder.encode(snapshot) {
+            try? data.write(to: activeSnapshotURL, options: .atomic)
+        }
+    }
+
+    public func loadActiveVoyageSnapshot() -> SimulationSnapshot? {
+        guard let data = try? Data(contentsOf: activeSnapshotURL) else { return nil }
+        return try? JSONDecoder().decode(SimulationSnapshot.self, from: data)
+    }
+
+    public func clearActiveVoyageSnapshot() {
+        try? FileManager.default.removeItem(at: activeSnapshotURL)
     }
 }

@@ -10,6 +10,10 @@ public struct DeterministicRNG: RandomNumberGenerator, Sendable, Codable, Equata
         self.state = seed == 0 ? 0x9E3779B97F4A7C15 : seed
     }
 
+    public init(restoringState exactState: UInt64) {
+        self.state = exactState == 0 ? 0x9E3779B97F4A7C15 : exactState
+    }
+
     /// Generates an identical offline seed for all players worldwide from a calendar date (YYYYMMDD).
     public static func dailySeed(for date: Date = Date(), calendar: Calendar = Calendar(identifier: .gregorian)) -> UInt64 {
         let comps = calendar.dateComponents([.year, .month, .day], from: date)

@@ -1,18 +1,18 @@
 import SwiftUI
 import PelorusCore
 
-// MARK: - Endless Sandbox Scenario Creator
-
+/// Unified Custom Ocean Builder, Family Profiles, Accessibility Comfort Controls,
+/// and Cyclebyte's Free · Ad-Free · Zero-Tracking · MIT Open-Source Charter.
 public struct SandboxBuilderView: View {
     @ObservedObject var model: PelorusAppModel
     let onLaunch: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft = SandboxConfiguration(
-        title: "Custom Cebu Sunset",
+        title: "Golden Hour Lagoon",
         harborId: "cebu",
-        mode: .explorer,
-        vesselCount: 12,
+        mode: .harborMaster,
+        vesselCount: 6,
         weather: .clear,
         timeOfDay: .sunset,
         includeMarineWildlife: true,
@@ -20,6 +20,8 @@ public struct SandboxBuilderView: View {
         ghostRadarContacts: false,
         seed: UInt64.random(in: 1000...999_999)
     )
+    @State private var newMemberName: String = ""
+    @State private var newMemberKidsMode: Bool = false
 
     public init(model: PelorusAppModel, onLaunch: @escaping () -> Void) {
         self.model = model
@@ -29,25 +31,93 @@ public struct SandboxBuilderView: View {
     public var body: some View {
         NavigationStack {
             Form {
-                Section("Create Your Ocean World") {
-                    TextField("Scenario Name", text: $draft.title)
+                // 1. Offline Family Profiles & Kids Icon-Only Comfort
+                Section("Family Profiles (100% Local on Device)") {
+                    ForEach(model.appState.profiles) { prof in
+                        Button {
+                            model.switchProfile(to: prof.id)
+                        } label: {
+                            HStack {
+                                Image(systemName: prof.avatarSymbol)
+                                    .foregroundStyle(PelorusTheme.signalBrass)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(prof.name)
+                                        .font(.headline)
+                                        .foregroundStyle(PelorusTheme.warmSand)
+                                    Text("\(prof.totalMarinerStars) ★ · \(prof.discoveredVesselIds.count)/30 Ships\(prof.kidsIconOnlyMode ? " · Young Explorer" : "")")
+                                        .font(.caption)
+                                        .foregroundStyle(PelorusTheme.mutedMist)
+                                }
+                                Spacer()
+                                if prof.id == model.activeProfile.id {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(PelorusTheme.signalSeafoam)
+                                }
+                            }
+                        }
+                    }
 
-                    Picker("Location", selection: $draft.harborId) {
+                    Toggle(
+                        "Young Explorer Mode (Icon-Only + Peaceful Tide)",
+                        isOn: Binding(
+                            get: { model.activeProfile.kidsIconOnlyMode },
+                            set: { _ in model.toggleKidsIconMode() }
+                        )
+                    )
+
+                    HStack {
+                        TextField("Add Family Member", text: $newMemberName)
+                        Toggle("Ages 5–8", isOn: $newMemberKidsMode)
+                            .labelsHidden()
+                        Button("Add") {
+                            model.addFamilyProfile(
+                                name: newMemberName,
+                                avatarSymbol: newMemberKidsMode ? "tortoise.fill" : "sailboat.fill",
+                                kidsMode: newMemberKidsMode
+                            )
+                            newMemberName = ""
+                        }
+                        .disabled(newMemberName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+
+                // 2. Accessibility & Tactile Comfort
+                Section("Accessibility & Tactile Comfort") {
+                    Toggle(
+                        "Calm Tide Tempo (0.65× Unhurried Speed)",
+                        isOn: Binding(
+                            get: { model.appState.calmTidePreferred },
+                            set: { _ in model.toggleCalmTide() }
+                        )
+                    )
+                    Toggle(
+                        "Harbor Soundscape & Ship Horns",
+                        isOn: Binding(
+                            get: { model.appState.soundEnabled },
+                            set: { _ in model.toggleSound() }
+                        )
+                    )
+                    Toggle(
+                        "Core Haptics (Brass Pelorus & Mooring Ticks)",
+                        isOn: Binding(
+                            get: { model.appState.hapticsEnabled },
+                            set: { _ in model.toggleHaptics() }
+                        )
+                    )
+                }
+
+                // 3. Custom Ocean Sandbox (Capped at <=8 Active Ships per Cognitive iMOT Research!)
+                Section("Custom Ocean Diorama") {
+                    TextField("Harbor Scenario Name", text: $draft.title)
+
+                    Picker("Harbor", selection: $draft.harborId) {
                         ForEach(HarborWorldCatalog.all) { env in
                             Text(env.name).tag(env.id)
                         }
                     }
 
-                    Picker("Play Style", selection: $draft.mode) {
-                        ForEach(GameMode.allCases) { m in
-                            Text(m.rawValue).tag(m)
-                        }
-                    }
+                    Stepper("Simultaneous Ships: \(draft.vesselCount)", value: $draft.vesselCount, in: 2...8)
 
-                    Stepper("Vessels: \(draft.vesselCount)", value: $draft.vesselCount, in: 3...24)
-                }
-
-                Section("Atmosphere & Sea Life") {
                     Picker("Weather", selection: $draft.weather) {
                         ForEach(WeatherCondition.allCases) { w in
                             Text(w.rawValue).tag(w)
@@ -55,7 +125,7 @@ public struct SandboxBuilderView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    Picker("Time of Day", selection: $draft.timeOfDay) {
+                    Picker("Lighting", selection: $draft.timeOfDay) {
                         ForEach(TimeOfDay.allCases) { t in
                             Text(t.rawValue).tag(t)
                         }
@@ -63,166 +133,38 @@ public struct SandboxBuilderView: View {
                     .pickerStyle(.segmented)
 
                     Toggle("Marine Wildlife (Whales, Dolphins, Turtles)", isOn: $draft.includeMarineWildlife)
-                    Toggle("Random Mechanical Emergencies", isOn: $draft.randomEmergencies)
-                    Toggle("Ghost Radar Contacts (*FF Checksums)", isOn: $draft.ghostRadarContacts)
-                }
-
-                Section {
-                    Button {
-                        var fresh = draft
-                        fresh.id = UUID()
-                        model.saveSandboxScenario(fresh)
-                    } label: {
-                        Label("Save Scenario Locally", systemImage: "tray.and.arrow.down.fill")
-                    }
+                    Toggle("Storm Drift Tugboat Rescues", isOn: $draft.randomEmergencies)
+                    Toggle("Sea Fog Multipath Ghosts (Brass Pelorus)", isOn: $draft.ghostRadarContacts)
 
                     Button {
                         model.startSandbox(draft)
                         onLaunch()
                     } label: {
-                        Label("Set Sail Now", systemImage: "play.fill")
+                        Label("Sail This Custom Ocean", systemImage: "sailboat.fill")
                             .font(.headline)
-                            .foregroundStyle(PelorusTheme.signalVermilion)
+                            .foregroundStyle(PelorusTheme.signalBrass)
                     }
                 }
 
-                if !model.appState.savedSandboxes.isEmpty {
-                    Section("Saved Local Scenarios") {
-                        ForEach(model.appState.savedSandboxes) { saved in
-                            Button {
-                                model.startSandbox(saved)
-                                onLaunch()
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(saved.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(PelorusTheme.warmSand)
-                                    Text("\(HarborWorldCatalog.harbor(forId: saved.harborId).name) · \(saved.vesselCount) ships · \(saved.weather.rawValue) · \(saved.timeOfDay.rawValue)")
-                                        .font(.caption)
-                                        .foregroundStyle(PelorusTheme.mutedMist)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Endless Sandbox")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Family Mode, Local Profiles & Cyclebyte Open-Source Manifesto
-
-public struct FamilyAndAboutView: View {
-    @ObservedObject var model: PelorusAppModel
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var newProfileName: String = ""
-    @State private var newAvatar: String = "sailboat.fill"
-    @State private var newProfileKidsMode: Bool = false
-
-    private let avatarChoices = [
-        "sailboat.fill", "ferry.fill", "tortoise.fill", "fish.fill", "safari.fill", "crown.fill"
-    ]
-
-    public init(model: PelorusAppModel) {
-        self.model = model
-    }
-
-    public var body: some View {
-        NavigationStack {
-            List {
-                Section("Family Profiles (100% On-Device)") {
-                    ForEach(model.appState.profiles) { prof in
-                        Button {
-                            model.switchProfile(to: prof.id)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: prof.avatarSymbol)
-                                    .font(.title3)
-                                    .foregroundStyle(PelorusTheme.signalBrass)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(prof.name)
-                                        .font(.subheadline.weight(.bold))
-                                        .foregroundStyle(PelorusTheme.warmSand)
-                                    Text("\(prof.rank.title) · \(prof.discoveredVesselIds.count)/\(VesselCatalog.all.count) Ships\(prof.kidsIconOnlyMode ? " · Kids Icon Mode" : "")")
-                                        .font(.caption)
-                                        .foregroundStyle(PelorusTheme.mutedMist)
-                                }
-                                Spacer()
-                                if prof.id == model.appState.activeProfileId {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(PelorusTheme.signalSeafoam)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Section("Add Family Member") {
-                    TextField("Name (e.g. Elisha)", text: $newProfileName)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(avatarChoices, id: \.self) { sym in
-                                Button {
-                                    newAvatar = sym
-                                } label: {
-                                    Image(systemName: sym)
-                                        .font(.title3)
-                                        .padding(10)
-                                        .background(
-                                            newAvatar == sym ? PelorusTheme.signalVermilion : Color.white.opacity(0.08),
-                                            in: Circle()
-                                        )
-                                        .foregroundStyle(.white)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    Toggle("Kids Icon-Only Interface (No Reading Needed)", isOn: $newProfileKidsMode)
-
-                    Button {
-                        model.addFamilyProfile(name: newProfileName, avatarSymbol: newAvatar, kidsMode: newProfileKidsMode)
-                        newProfileName = ""
-                    } label: {
-                        Label("Create Local Profile", systemImage: "person.badge.plus")
-                    }
-                    .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-
-                Section("Co-Op Living Room Ideas") {
-                    Label("AR Lookout Co-Op: Place the harbor on your floor in Tabletop AR—one player walks around spotting hulls while the other routes docks!", systemImage: "arkit")
-                        .font(.caption)
-                    Label("Daily Pass & Play: Take turns on the Offline Daily Challenge—every device gets the exact same harbor seed from today's date.", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.caption)
-                }
-
-                Section("Cyclebyte Philosophy") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Pelorus by Cyclebyte")
-                            .font(.headline)
+                // 4. Cyclebyte Open-Source & Zero-Tracking Charter
+                Section("Pelorus by Cyclebyte") {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text("Free. No ads. No tracking. Open Source.")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(PelorusTheme.signalSeafoam)
-                        Text("Pelorus runs 100% offline on your iPhone or iPad. There are no accounts, no analytics SDKs, no subscriptions, no dark patterns, and zero network telemetry—born from Baseem Missaghi's original 2018 AIS-to-AR maritime project in Honolulu.")
+                        Text("Pelorus runs 100% offline on your iPhone and iPad with zero accounts, zero subscriptions, zero analytics SDKs, and genuine ITU-R M.1371 !AIVDM maritime physics under the MIT License.")
                             .font(.caption)
                             .foregroundStyle(PelorusTheme.mutedMist)
                     }
                     .padding(.vertical, 4)
                 }
             }
-            .navigationTitle("Family & Cyclebyte")
+            .navigationTitle("World & Family")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
+                        .fontWeight(.bold)
                 }
             }
         }

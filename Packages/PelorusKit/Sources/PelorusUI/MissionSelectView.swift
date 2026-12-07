@@ -1,6 +1,9 @@
 import SwiftUI
 import PelorusCore
 
+/// Archipelago Chart: lets players sail any of the 25 Kishōtenketsu Voyages, jump straight into
+/// zero-fail Peaceful Tide on ANY of the 6 global harbors (so children never hit content walls!),
+/// or play today's 100% offline calendar-seeded Daily Tide.
 public struct MissionSelectView: View {
     @ObservedObject var model: PelorusAppModel
     let onLaunch: () -> Void
@@ -25,29 +28,25 @@ public struct MissionSelectView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Career Rank Progress Card (Cadet -> Admiral)
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Image(systemName: profile.rank.sfSymbol)
-                                .font(.title2)
-                                .foregroundStyle(PelorusTheme.signalBrass)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Career Rank: \(profile.rank.title)")
-                                    .font(.headline)
-                                Text(profile.rank.summary)
-                                    .font(.caption)
-                                    .foregroundStyle(PelorusTheme.mutedMist)
-                            }
-                            Spacer()
-                            Text("\(profile.careerXP) XP")
-                                .font(.subheadline.monospacedDigit().weight(.bold))
-                                .foregroundStyle(PelorusTheme.signalSeafoam)
+                    // Mariner Stars & Rank Banner
+                    HStack(spacing: 12) {
+                        Image(systemName: profile.rank.sfSymbol)
+                            .font(.title2)
+                            .foregroundStyle(PelorusTheme.signalBrass)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(profile.name) · \(profile.rank.title)")
+                                .font(.system(.headline, design: .rounded))
+                                .foregroundStyle(PelorusTheme.warmSand)
+                            Text("\(profile.totalMarinerStars) / \(MissionCatalog.all.count * 3) Mariner Stars Earned")
+                                .font(.system(.caption, design: .rounded))
+                                .foregroundStyle(PelorusTheme.mutedMist)
                         }
+                        Spacer()
                     }
                     .padding(14)
-                    .background(PelorusTheme.panelGlass, in: RoundedRectangle(cornerRadius: 16))
+                    .background(PelorusTheme.panelGlass, in: RoundedRectangle(cornerRadius: 18))
 
-                    // Offline Calendar-Seeded Daily Challenge
+                    // Offline Calendar-Seeded Daily Tide (Zero FOMO streak resets!)
                     let todayCode = DeterministicRNG.dailyDateCode()
                     let bestToday = profile.dailyBestScores[todayCode]
                     Button {
@@ -55,125 +54,145 @@ public struct MissionSelectView: View {
                         onLaunch()
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "calendar.badge.clock")
+                            Image(systemName: "safari.fill")
                                 .font(.title2)
-                                .foregroundStyle(PelorusTheme.signalVermilion)
+                                .foregroundStyle(PelorusTheme.signalBrass)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Offline Daily Challenge · \(todayCode)")
-                                    .font(.subheadline.weight(.bold))
+                                Text("Today's Daily Tide · \(todayCode)")
+                                    .font(.system(.subheadline, design: .rounded).weight(.bold))
                                     .foregroundStyle(PelorusTheme.warmSand)
-                                Text("Identical deterministic harbor seed on every iPhone & iPad today — zero internet needed.")
-                                    .font(.caption)
+                                Text("3-minute deterministic harbor challenge — identical offline seed on every iPhone & iPad.")
+                                    .font(.system(.caption, design: .rounded))
                                     .foregroundStyle(PelorusTheme.mutedMist)
                                     .multilineTextAlignment(.leading)
                                 if let bestToday {
-                                    Text("Today's Best: \(bestToday) pts")
-                                        .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(PelorusTheme.signalBrass)
+                                    Text("Today's Personal Best: \(bestToday) pts")
+                                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                                        .foregroundStyle(PelorusTheme.signalSeafoam)
                                 }
                             }
                             Spacer()
                             Image(systemName: "play.circle.fill")
                                 .font(.title2)
-                                .foregroundStyle(PelorusTheme.signalVermilion)
+                                .foregroundStyle(PelorusTheme.signalBrass)
                         }
                         .padding(14)
-                        .background(PelorusTheme.panelGlass, in: RoundedRectangle(cornerRadius: 16))
+                        .background(PelorusTheme.panelGlass, in: RoundedRectangle(cornerRadius: 18))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .stroke(PelorusTheme.signalVermilion.opacity(0.45), lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 18)
+                                .strokeBorder(PelorusTheme.signalBrass.opacity(0.45), lineWidth: 1.2)
                         )
                     }
 
-                    // 6 Global Maritime Worlds Filter Strip
+                    // Instant Peaceful Tide Sanctuary Strip (Every Harbor Always Open to 5-Year-Olds!)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Explore the World (6 Handcrafted Harbors)")
-                            .font(.subheadline.weight(.bold))
+                        Text("Peaceful Tide Sanctuaries (Zero Collisions · Any Harbor)")
+                            .font(.system(.subheadline, design: .rounded).weight(.bold))
                             .foregroundStyle(PelorusTheme.warmSand)
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                Button {
-                                    selectedHarborFilter = nil
-                                } label: {
-                                    Text("All Worlds")
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            selectedHarborFilter == nil ? PelorusTheme.signalPelagic : PelorusTheme.panelGlass,
-                                            in: Capsule()
-                                        )
-                                        .foregroundStyle(.white)
-                                }
-
+                            HStack(spacing: 10) {
                                 ForEach(HarborWorldCatalog.all) { env in
-                                    let unlocked = profile.rank >= env.unlockRank
                                     Button {
-                                        selectedHarborFilter = env.id
+                                        model.startPeacefulHarbor(harborId: env.id)
+                                        onLaunch()
                                     } label: {
-                                        HStack(spacing: 5) {
-                                            Image(systemName: unlocked ? "mappin.and.ellipse" : "lock.fill")
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "bell.and.waves.left.and.right.fill")
+                                                .foregroundStyle(PelorusTheme.signalSeafoam)
                                             Text(env.name)
-                                                .font(.caption.weight(.semibold))
+                                                .font(.system(.caption, design: .rounded).weight(.bold))
+                                                .foregroundStyle(PelorusTheme.warmSand)
                                         }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            selectedHarborFilter == env.id ? PelorusTheme.signalPelagic : PelorusTheme.panelGlass,
-                                            in: Capsule()
-                                        )
-                                        .foregroundStyle(unlocked ? .white : .gray)
+                                        .padding(.horizontal, 14)
+                                        .frame(minHeight: 40)
+                                        .background(PelorusTheme.panelGlass, in: Capsule())
+                                        .overlay(Capsule().strokeBorder(PelorusTheme.signalSeafoam.opacity(0.45), lineWidth: 1))
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Story & Skill Missions List
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Story & Harbor Missions (\(visibleMissions.count))")
-                            .font(.subheadline.weight(.bold))
+                    // Filter Voyages by Harbor
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Button {
+                                selectedHarborFilter = nil
+                            } label: {
+                                Text("All 25 Voyages")
+                                    .font(.system(.caption, design: .rounded).weight(.bold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        selectedHarborFilter == nil ? PelorusTheme.signalBrass : PelorusTheme.panelGlass,
+                                        in: Capsule()
+                                    )
+                                    .foregroundStyle(selectedHarborFilter == nil ? PelorusTheme.abyssInk : PelorusTheme.warmSand)
+                            }
+                            ForEach(HarborWorldCatalog.all) { env in
+                                Button {
+                                    selectedHarborFilter = env.id
+                                } label: {
+                                    Text(env.name)
+                                        .font(.system(.caption, design: .rounded).weight(.bold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(
+                                            selectedHarborFilter == env.id ? PelorusTheme.signalBrass : PelorusTheme.panelGlass,
+                                            in: Capsule()
+                                        )
+                                        .foregroundStyle(selectedHarborFilter == env.id ? PelorusTheme.abyssInk : PelorusTheme.warmSand)
+                                }
+                            }
+                        }
+                    }
 
+                    // 25 Handcrafted Kishōtenketsu Voyages
+                    VStack(spacing: 12) {
                         ForEach(visibleMissions) { mission in
-                            let stars = profile.missionStars[mission.id] ?? 0
-                            let harbor = HarborWorldCatalog.harbor(forId: mission.harborId)
+                            let earnedStars = profile.missionStars[mission.id] ?? 0
+                            let harborName = HarborWorldCatalog.harbor(forId: mission.harborId).name
+
                             Button {
                                 model.startMission(mission)
                                 onLaunch()
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
-                                        Image(systemName: mission.mode.sfSymbol)
-                                            .foregroundStyle(PelorusTheme.signalBrass)
-                                        Text(mission.title)
-                                            .font(.headline)
-                                            .foregroundStyle(PelorusTheme.warmSand)
+                                        Label(harborName, systemImage: mission.weather.sfSymbol)
+                                            .font(.system(.caption, design: .rounded).weight(.bold))
+                                            .foregroundStyle(PelorusTheme.signalSeafoam)
                                         Spacer()
-                                        HStack(spacing: 2) {
-                                            ForEach(1...3, id: \.self) { idx in
-                                                Image(systemName: idx <= stars ? "star.fill" : "star")
-                                                    .font(.caption2)
-                                                    .foregroundStyle(PelorusTheme.signalBrass)
+                                        HStack(spacing: 3) {
+                                            ForEach(1...3, id: \.self) { s in
+                                                Image(systemName: s <= earnedStars ? "star.fill" : "star")
+                                                    .font(.caption)
+                                                    .foregroundStyle(s <= earnedStars ? PelorusTheme.signalBrass : PelorusTheme.mutedMist.opacity(0.4))
                                             }
                                         }
                                     }
 
+                                    Text(mission.title)
+                                        .font(.system(.headline, design: .rounded))
+                                        .foregroundStyle(PelorusTheme.warmSand)
+
                                     Text(mission.storyHook)
-                                        .font(.caption)
+                                        .font(.system(.caption, design: .rounded))
                                         .foregroundStyle(PelorusTheme.mutedMist)
                                         .multilineTextAlignment(.leading)
 
                                     HStack(spacing: 12) {
-                                        Label(harbor.name, systemImage: "globe.americas.fill")
-                                        Label(mission.mode.rawValue, systemImage: mission.mode.sfSymbol)
-                                        Label("\(mission.difficulty.rawValue) · \(mission.durationMinutes) min", systemImage: "clock")
+                                        Label("\(mission.durationMinutes)m", systemImage: "clock")
+                                        Label(mission.timeOfDay.rawValue, systemImage: mission.timeOfDay.sfSymbol)
+                                        Label("Goal: \(mission.targetGoalCount)", systemImage: "flag.checkered")
                                     }
-                                    .font(.caption2)
-                                    .foregroundStyle(PelorusTheme.signalPelagic)
+                                    .font(.system(.caption2, design: .rounded))
+                                    .foregroundStyle(PelorusTheme.mutedMist)
                                 }
                                 .padding(14)
-                                .background(PelorusTheme.panelGlass, in: RoundedRectangle(cornerRadius: 16))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(PelorusTheme.panelGlass, in: RoundedRectangle(cornerRadius: 18))
                             }
                         }
                     }
@@ -181,11 +200,12 @@ public struct MissionSelectView: View {
                 .padding(16)
             }
             .background(PelorusTheme.abyssInk.ignoresSafeArea())
-            .navigationTitle("Missions & Worlds")
+            .navigationTitle("Archipelago Chart")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button("Resume") { dismiss() }
+                        .fontWeight(.bold)
                 }
             }
         }

@@ -106,6 +106,7 @@ public enum MissionDifficulty: String, Codable, CaseIterable, Sendable {
 
 public enum SpecialMissionMechanic: String, Codable, Equatable, Sendable {
     case standard
+    case kishotenketsuFirstWake
     case findingMamaWhale
     case lostTreasureHunt
     case perfectStormRescue
@@ -147,7 +148,7 @@ public struct SandboxConfiguration: Identifiable, Codable, Equatable, Sendable {
         title: String = "My Ocean Scenario",
         harborId: String = "cebu",
         mode: GameMode = .explorer,
-        vesselCount: Int = 12,
+        vesselCount: Int = 7,
         weather: WeatherCondition = .clear,
         timeOfDay: TimeOfDay = .sunset,
         includeMarineWildlife: Bool = true,
@@ -169,10 +170,87 @@ public struct SandboxConfiguration: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-/// Twenty handcrafted missions spanning all 4 modes and 6 global harbors.
+/// Twenty-five handcrafted voyages structured around wordless Kishōtenketsu progression across 6 global harbors.
 public enum MissionCatalog {
     public static let all: [StoryMission] = [
-        // MARK: - 5 Signature Story Missions
+        // MARK: - Act I: Wordless Kishōtenketsu Opening Sequence (5s -> 5m Onboarding)
+        StoryMission(
+            id: "first-wake",
+            title: "First Wake at Sand Island",
+            storyHook: "Draw a seafoam wake from the Island Ferry to the glowing Circle Quay, and tap the leaping dolphins!",
+            mode: .harborMaster,
+            harborId: "honolulu",
+            difficulty: .beginner,
+            durationMinutes: 2,
+            weather: .clear,
+            timeOfDay: .day,
+            targetGoalCount: 3,
+            unlockRank: .cadet,
+            specialMechanic: .kishotenketsuFirstWake,
+            xpReward: 100
+        ),
+        StoryMission(
+            id: "twin-channels",
+            title: "Reef Bend Duet",
+            storyHook: "Carve smooth non-crossing wakes around the turquoise coral shoal for ferries (●) and cargo feeders (▲).",
+            mode: .harborMaster,
+            harborId: "cebu",
+            difficulty: .beginner,
+            durationMinutes: 3,
+            weather: .clear,
+            timeOfDay: .day,
+            targetGoalCount: 4,
+            unlockRank: .cadet,
+            specialMechanic: .standard,
+            xpReward: 110
+        ),
+        StoryMission(
+            id: "mist-on-the-sound",
+            title: "Mist Over the Sound",
+            storyHook: "Silver fog hides incoming contacts. Spin the Brass Pelorus Ring below to reveal real AIS hulls and dissolve cliff ghosts!",
+            mode: .commandCenter,
+            harborId: "honolulu",
+            difficulty: .beginner,
+            durationMinutes: 3,
+            weather: .fog,
+            timeOfDay: .day,
+            targetGoalCount: 4,
+            unlockRank: .cadet,
+            specialMechanic: .ghostShipInvestigation,
+            xpReward: 140
+        ),
+        StoryMission(
+            id: "squall-towline",
+            title: "Hawser in the Squall",
+            storyHook: "Drag a braided yellow towline from your Coast Guard Tug (✚) onto drifting boats before the swell reaches the reef.",
+            mode: .coastGuard,
+            harborId: "cebu",
+            difficulty: .beginner,
+            durationMinutes: 3,
+            weather: .storm,
+            timeOfDay: .sunset,
+            targetGoalCount: 3,
+            unlockRank: .cadet,
+            specialMechanic: .perfectStormRescue,
+            xpReward: 150
+        ),
+        StoryMission(
+            id: "bioluminescent-watch",
+            title: "Starlight Bioluminescence",
+            storyHook: "Paint glowing bioluminescent wakes beneath the lighthouse beam as fog, tugs, and night ferries converge.",
+            mode: .harborMaster,
+            harborId: "norway",
+            difficulty: .intermediate,
+            durationMinutes: 4,
+            weather: .clear,
+            timeOfDay: .night,
+            targetGoalCount: 5,
+            unlockRank: .cadet,
+            specialMechanic: .standard,
+            xpReward: 170
+        ),
+
+        // MARK: - 5 Signature Story Voyages
         StoryMission(
             id: "finding-mama",
             title: "Finding Mama",

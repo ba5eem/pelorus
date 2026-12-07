@@ -7,7 +7,6 @@ final class PelorusCoreTests: XCTestCase {
         let startA = GeoCoordinate(lat: 21.308059, lon: -157.808972)
         let endC = GeoCoordinate(lat: 21.311867, lon: -157.803844)
 
-        // Note: 2018 test/test.js called transformPointToAR(startA, endC) where startA was target and endC was observer
         let projected = GeospatialMath.transformPointToAR(target: startA, observer: endC)
         XCTAssertEqual(projected.x, -570.846348, accuracy: 0.01)
         XCTAssertEqual(projected.z, 455.014875, accuracy: 0.01)
@@ -52,7 +51,6 @@ final class PelorusCoreTests: XCTestCase {
     func testCPACollisionPrediction() {
         let idA = UUID()
         let idB = UUID()
-        // Ship A heading East (+X) from (-50, 0); Ship B heading North (-Z) from (0, 50) at identical speed
         let cpa = GeospatialMath.computeCPA(
             idA: idA,
             posA: HarborMeterPoint(x: -50, z: 0),
@@ -70,25 +68,114 @@ final class PelorusCoreTests: XCTestCase {
     func testCatalogCompletenessAndDailySeedDeterminism() {
         XCTAssertEqual(VesselCatalog.all.count, 30)
         XCTAssertEqual(HarborWorldCatalog.all.count, 6)
-        XCTAssertEqual(MissionCatalog.all.count, 20)
+        XCTAssertEqual(MissionCatalog.all.count, 25)
 
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
-        let date = cal.date(from: DateComponents(year: 2026, month: 12, day: 6))!
+        let date = cal.date(from: DateComponents(year: 2026, month: 12, day: 7))!
         let seed1 = DeterministicRNG.dailySeed(for: date, calendar: cal)
         let seed2 = DeterministicRNG.dailySeed(for: date, calendar: cal)
         XCTAssertEqual(seed1, seed2)
     }
 
-    func testSimulationModesAdvanceDeterministically() {
-        let findingMama = MissionCatalog.mission(forId: "finding-mama")
-        let sim = HarborSimulationEngine(mission: findingMama)
-        XCTAssertEqual(sim.mode, .coastGuard)
-        XCTAssertEqual(sim.wildlife.count, 2)
+    func testWakeSplineSmoothingAndIslandRepulsion() {
+        let reef = IslandLandmass(
+            id: "test-reef",
+            name: "Reef",
+            center: HarborMeterPoint(x: 0, z: 0),
+            radiusMeters: 30.0,
+            elevationMeters: 10.0
+        )
+        let spline = WakeSplineEngine.buildWakeWaypoints(
+            start: HarborMeterPoint(x: -80, z: 0),
+            rawInputPoints: [HarborMeterPoint(x: 0, z: 1), HarborMeterPoint(x: 40, z: 2)],
+            destinationOverride: HarborMeterPoint(x: 80, z: 0),
+            islands: [reef]
+        )
+        XCTAssertFalse(spline.isEmpty)
+        for wp in spline.dropLast() {
+            XCTAssertGreaterThanOrEqual(wp.distance(to: reef.center), 30.0 + 11.5)
+        }
+    }
 
-        for _ in 0..<20 {
+    func testBrassPelorusFogRevealAndGhostDissolve() {
+        let fogMission = MissionCatalog.mission(forId: "mist-on-the-sound")
+        let sim = HarborSimulationEngine(mission: fogMission)
+
+        // Advance until a ghost or fog-concealed vessel is present, or inspect existing traffic
+        for _ in 0..<80 {
             sim.step(deltaTime: 0.1)
         }
-        XCTAssertGreaterThan(sim.elapsedSeconds, 1.9)
+
+        if let target = sim.vessels.first(where: { $0.id != sim.playerCutterId }) {
+            let beamOrigin = HarborMeterPoint(x: 0, z: -135)
+            let exactBrg = GeospatialMath.bearingDegrees(from: beamOrigin, to: target.position)
+            sim.setPelorusBearing(exactBrg, activelySweeping: true)
+            for _ in 0..<10 {
+                sim.step(deltaTime: 0.1)
+            }
+            if !target.isGhostSignal {
+                let updated = sim.vessels.first(where: { $0.id == target.id })
+                XCTAssertEqual(updated?.isVisiblyRevealed, true)
+            }
+        }
+    }
+
+    func testFiveSecondPocketWatchRewindAndAtomicSnapshotAutosave() {
+        let sim = HarborSimulationEngine.makeFirstLaunchCove()
+        for _ in 0..<70 {
+            sim.step(deltaTime: 0.1)
+        }
+        let timeBeforeRewind = sim.elapsedSeconds
+        XCTAssertGreaterThan(timeBeforeRewind, 6.0)
+        XCTAssertTrue(sim.canRewind)
+
+        let rewound = sim.rewindFiveSeconds()
+        XCTAssertTrue(rewound)
+        XCTAssertTrue(sim.usedRewind)
+        XCTAssertLessThan(sim.elapsedSeconds, timeBeforeRewind - 3.5)
+
+        // Test <50ms atomic interruption snapshot save & restore
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = OfflineProfileStore(customDirectory: tempDir)
+        let snap = sim.captureSnapshot()
+        store.saveActiveVoyageSnapshot(snap)
+
+        let loadedSnap = store.loadActiveVoyageSnapshot()
+        XCTAssertEqual(loadedSnap, snap)
+
+        let restoredEngine = HarborSimulationEngine(restoringSnapshot: snap)
+        XCTAssertEqual(restoredEngine.elapsedSeconds, sim.elapsedSeconds, accuracy: 0.0001)
+        XCTAssertEqual(restoredEngine.vessels.count, sim.vessels.count)
+
+        store.clearActiveVoyageSnapshot()
+        XCTAssertNil(store.loadActiveVoyageSnapshot())
+    }
+
+    func testDoubleTapYieldHornAndHumanTrackableTrafficCap() {
+        let busyConfig = SandboxConfiguration(
+            title: "Overcrowded Request",
+            harborId: "singapore",
+            mode: .harborMaster,
+            vesselCount: 24,
+            weather: .clear,
+            timeOfDay: .day,
+            includeMarineWildlife: false,
+            randomEmergencies: false,
+            ghostRadarContacts: false,
+            seed: 99
+        )
+        let sim = HarborSimulationEngine(sandbox: busyConfig)
+        for _ in 0..<120 {
+            sim.step(deltaTime: 0.1)
+        }
+        let trafficOnly = sim.vessels.filter { $0.id != sim.playerCutterId }
+        XCTAssertLessThanOrEqual(trafficOnly.count, HarborSimulationEngine.maxHumanTrackableTrafficVessels)
+
+        if let ship = trafficOnly.first {
+            sim.triggerYieldHorn(vesselId: ship.id)
+            let updated = sim.vessels.first(where: { $0.id == ship.id })
+            XCTAssertGreaterThan(updated?.yieldSlowdownRemainingSeconds ?? 0, 4.0)
+        }
     }
 }

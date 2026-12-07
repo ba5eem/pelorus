@@ -399,30 +399,87 @@ public enum ProceduralShipMeshes {
         crownNode.position.y = Float(2.0 + h * 0.68)
         root.addChildNode(crownNode)
 
+        // Self-illuminated white breaking surf foam ring so rocks & shoals stay readable even at night!
+        let surfFoam = SCNTorus(ringRadius: r + 2.6, pipeRadius: 0.85)
+        let foamMat = SCNMaterial()
+        foamMat.lightingModel = .constant
+        foamMat.diffuse.contents = UIColor(white: 0.98, alpha: 0.80)
+        surfFoam.materials = [foamMat]
+        let foamNode = SCNNode(geometry: surfFoam)
+        foamNode.position.y = 0.18
+        root.addChildNode(foamNode)
+
         return root
     }
 
-    /// Builds a color-coded harbor dock with crane/bollard indicator matching Mini Motorways clarity.
+    /// Builds a 3D universal geometric shape emblem (● Sphere/Disc, ▲ Pyramid, ■ Cube, ✚ 3D Cross)
+    /// for pre-literate 5-year-olds and colorblind triple-redundancy.
+    public static func makeGeometricEmblemNode(for category: DockCategory, scale: CGFloat = 1.0) -> SCNNode {
+        let holder = SCNNode()
+        let color = PelorusTheme.uiColor(for: category)
+        let mat = SCNMaterial()
+        mat.lightingModel = .constant
+        mat.diffuse.contents = color
+
+        switch category {
+        case .passenger:
+            let disc = SCNCylinder(radius: 2.6 * scale, height: 1.3 * scale)
+            disc.materials = [mat]
+            let n = SCNNode(geometry: disc)
+            n.eulerAngles.x = .pi / 2
+            holder.addChildNode(n)
+        case .cargo:
+            let pyramid = SCNPyramid(width: 4.8 * scale, height: 4.4 * scale, length: 4.8 * scale)
+            pyramid.materials = [mat]
+            let n = SCNNode(geometry: pyramid)
+            n.position.y = -Float(2.0 * scale)
+            holder.addChildNode(n)
+        case .research:
+            let cube = SCNBox(width: 4.2 * scale, height: 4.2 * scale, length: 4.2 * scale, chamferRadius: 0.5 * scale)
+            cube.materials = [mat]
+            holder.addChildNode( SCNNode(geometry: cube) )
+        case .service:
+            let armA = SCNBox(width: 5.2 * scale, height: 1.6 * scale, length: 1.6 * scale, chamferRadius: 0.2 * scale)
+            let armB = SCNBox(width: 1.6 * scale, height: 5.2 * scale, length: 1.6 * scale, chamferRadius: 0.2 * scale)
+            armA.materials = [mat]
+            armB.materials = [mat]
+            holder.addChildNode(SCNNode(geometry: armA))
+            holder.addChildNode(SCNNode(geometry: armB))
+        }
+        return holder
+    }
+
+    /// Builds a warm wooden-and-stone harbor pier topped with a glowing mooring ring and 3D geometric emblem beacon.
     public static func makeDockNode(_ dock: HarborDock) -> SCNNode {
         let root = SCNNode()
         root.name = "dock_\(dock.id)"
         root.position = SCNVector3(Float(dock.position.x), 0, Float(dock.position.z))
 
         let catColor = PelorusTheme.uiColor(for: dock.category)
-        let pier = box(w: 16.0, h: 1.8, l: 22.0, chamfer: 0.4, color: UIColor(red: 0.24, green: 0.28, blue: 0.33, alpha: 1.0))
-        pier.position.y = 0.8
+        let timberColor = UIColor(red: 0.36, green: 0.27, blue: 0.20, alpha: 1.0)
+        let pier = box(w: 16.5, h: 2.0, l: 23.0, chamfer: 0.5, color: timberColor)
+        pier.position.y = 0.9
         root.addChildNode(pier)
 
-        // Glowing category landing ring so players immediately recognize matching docks
-        let ringGeo = SCNTorus(ringRadius: 11.5, pipeRadius: 0.75)
-        ringGeo.materials = [makeMaterial(catColor, emission: catColor.withAlphaComponent(0.65))]
+        // Welcoming water mooring ring
+        let ringGeo = SCNTorus(ringRadius: 12.2, pipeRadius: 0.85)
+        let ringMat = SCNMaterial()
+        ringMat.lightingModel = .constant
+        ringMat.diffuse.contents = catColor.withAlphaComponent(0.88)
+        ringGeo.materials = [ringMat]
         let ring = SCNNode(geometry: ringGeo)
-        ring.position = SCNVector3(0, 0.6, 12.0)
+        ring.name = "dock_ring_\(dock.id)"
+        ring.position = SCNVector3(0, 0.45, 11.5)
         root.addChildNode(ring)
 
-        let gantry = box(w: 4.5, h: 7.5, l: 4.5, chamfer: 0.2, color: catColor)
-        gantry.position = SCNVector3(0, 4.8, -4.0)
-        root.addChildNode(gantry)
+        // Wooden bollard mast + floating 3D geometric emblem (● / ▲ / ■ / ✚)
+        let mast = cylinder(r: 0.75, h: 8.5, color: UIColor(red: 0.94, green: 0.92, blue: 0.86, alpha: 1.0))
+        mast.position = SCNVector3(0, 5.2, -5.0)
+        root.addChildNode(mast)
+
+        let emblem = makeGeometricEmblemNode(for: dock.category, scale: 1.15)
+        emblem.position = SCNVector3(0, 11.4, -5.0)
+        root.addChildNode(emblem)
 
         return root
     }

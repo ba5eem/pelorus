@@ -1,0 +1,49 @@
+name: Build & Test Pelorus (iOS & iPadOS)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  xcode-build-and-test:
+    name: Xcode Universal iOS/iPadOS Build & Unit Tests
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build Pelorus Universal iOS/iPadOS App (Simulator, Unsigned)
+        run: |
+          xcodebuild \
+            -project Pelorus.xcodeproj \
+            -scheme Pelorus \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Run PelorusCoreTests in iOS Simulator
+        working-directory: Packages/PelorusKit
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          for runtime, devs in sorted(data.items(), reverse=True):
+              if 'iOS' in runtime:
+                  for d in devs:
+                      if 'iPhone' in d['name'] and d.get('isAvailable'):
+                          print(d['udid'])
+                          sys.exit(0)
+          ")
+          echo "Selected Simulator UDID: $SIM_ID"
+          xcodebuild \
+            -scheme PelorusKit \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            test
